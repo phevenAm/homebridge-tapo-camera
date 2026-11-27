@@ -349,3 +349,19 @@ test('accessory: video settings only change when the new options are set', () =>
   const hw = makeAccessory({ videoEnhance: true, videoCodec: 'h264_videotoolbox' }).camera.getVideoConfig();
   assert.equal(hw.vcodec, 'h264_videotoolbox', 'a chosen hardware codec is kept');
 });
+
+test('passwords never reach the log', () => {
+  const { maskLogger } = require('../dist/maskSecrets.js');
+  const lines = [];
+  const base = { prefix: 'x', info: (...a) => lines.push(a), debug: (...a) => lines.push(a), error: (...a) => lines.push(a) };
+  const log = maskLogger(base, ['camPass123', 's3cr@t!', undefined]);
+  log.debug('Stream command: ffmpeg -rtsp_transport tcp -i rtsp://administrator:s3cr@t!@192.168.1.147:554/stream1 -an');
+  log.info('Video config', { source: '-i rtsp://u:other@1.2.3.4:554/stream1', p: 'camPass123' });
+  log.error(new Error('login failed for camPass123'));
+  const text = JSON.stringify(lines.map((l) => l.map((x) => (x instanceof Error ? x.message : x))));
+  assert.ok(!text.includes('s3cr@t!'));
+  assert.ok(!text.includes('camPass123'));
+  assert.ok(!text.includes('other@'));
+  assert.ok(text.includes('rtsp://administrator:***@192.168.1.147:554/stream1'));
+  assert.ok(text.includes('rtsp://u:***@1.2.3.4'));
+});
