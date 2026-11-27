@@ -16,6 +16,7 @@ import { buildAudioFilter, NoiseReductionLevel } from "./audioFilters";
 import { PresenceSensor } from "./presenceSensor";
 import { DoorbellListener } from "./doorbellListener";
 import { DetectionPoller } from "./detectionPoller";
+import { maskLogger } from "./maskSecrets";
 import dns from "dns";
 import net from "net";
 
@@ -144,11 +145,14 @@ export class CameraAccessory {
     private readonly platform: CameraPlatform,
     private readonly config: CameraConfig
   ) {
-    // @ts-expect-error - private property
-    this.log = {
-      ...this.platform.log,
-      prefix: this.platform.log.prefix + `/${this.config.name}`,
-    };
+    // Passwords are hidden from everything this camera writes to the log.
+    this.log = maskLogger(
+      {
+        ...this.platform.log,
+        prefix: this.platform.log.prefix + `/${this.config.name}`,
+      },
+      [this.config.password, this.config.streamPassword]
+    ) as Logging;
 
     this.api = this.platform.api;
     this.accessory = new this.api.platformAccessory(
