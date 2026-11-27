@@ -211,7 +211,7 @@
           "videoEnhance": {
             "title": "Cleaner picture",
             "type": "boolean",
-            "description": "Re-encodes the video on your Homebridge machine with noise reduction and better encoder settings. Removes grain, mostly at night. Uses a lot more CPU. If 'Video Codec' is empty or 'copy', libx264 is used."
+            "description": "Shrinks the picture to the stream size, then removes grain (mostly at night). Uses more CPU on your Homebridge machine. If 'Video Codec' is empty or 'copy', libx264 is used."
           },
           "audioVolume": {
             "title": "Sound volume (%)",

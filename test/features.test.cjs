@@ -340,8 +340,9 @@ test('accessory: video settings only change when the new options are set', () =>
 
   const enhanced = makeAccessory({ videoEnhance: true, audioVolume: 300, audioNoiseReduction: 'light' }).camera.getVideoConfig();
   assert.equal(enhanced.vcodec, 'libx264');
-  assert.ok(enhanced.encoderOptions.includes('-profile:v high'));
-  assert.ok(enhanced.videoFilter.startsWith('hqdn3d'));
+  assert.ok(enhanced.encoderOptions.includes('-preset ultrafast'));
+  assert.ok(enhanced.videoFilter.startsWith("scale='min("), 'shrink before cleaning');
+  assert.ok(enhanced.videoFilter.endsWith('hqdn3d=1.5:1.5:3:3'));
   assert.ok(enhanced.mapaudio.includes('volume=3.00'));
   assert.ok(enhanced.source.startsWith('-rtsp_transport udp -i rtsp://'));
 
