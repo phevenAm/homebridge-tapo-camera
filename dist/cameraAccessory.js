@@ -182,6 +182,9 @@ class CameraAccessory {
             source: `-rtsp_transport ${this.config.rtspTransport ?? "udp"} -i ${streamUrl}`,
         };
         this.log.debug("Video config", config);
+        // Always shown, so you can check the sound settings reached the stream.
+        this.log.info(`Stream settings: ${vcodec}${enhance ? " + cleaner picture" : ""}, ` +
+            `sound filter: ${String(config.mapaudio).replace(/^\S+ -af /, "")}`);
         return config;
     }
     async setupCameraStreaming(basicInfo) {
