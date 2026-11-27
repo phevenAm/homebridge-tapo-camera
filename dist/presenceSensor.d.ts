@@ -15,6 +15,8 @@ export declare class PresenceSensor {
     private readonly holdSeconds;
     private readonly maxOnSeconds;
     readonly service: Service;
+    /** Called each time the sensor goes from off to on. */
+    onTurnOn?: () => void;
     private active;
     private offTimer;
     private safetyTimer;

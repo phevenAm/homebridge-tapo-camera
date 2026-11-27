@@ -17,6 +17,8 @@ class PresenceSensor {
     holdSeconds;
     maxOnSeconds;
     service;
+    /** Called each time the sensor goes from off to on. */
+    onTurnOn;
     active = false;
     offTimer;
     safetyTimer;
@@ -78,7 +80,10 @@ class PresenceSensor {
         }
     }
     write(active) {
+        const turnedOn = active && !this.active;
         this.active = active;
+        if (turnedOn)
+            this.onTurnOn?.();
         const { OccupancyDetected } = this.api.hap.Characteristic;
         this.service.updateCharacteristic(OccupancyDetected, active
             ? OccupancyDetected.OCCUPANCY_DETECTED
