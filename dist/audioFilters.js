@@ -10,8 +10,15 @@ exports.MAX_AUDIO_VOLUME = exports.MIN_AUDIO_VOLUME = exports.BASE_AUDIO_FILTER 
 exports.normaliseVolume = normaliseVolume;
 exports.normaliseNoiseReduction = normaliseNoiseReduction;
 exports.buildAudioFilter = buildAudioFilter;
-/** Keeps audio timestamps steady (stops the pcm_alaw jitter glitches). */
-exports.BASE_AUDIO_FILTER = "aresample=async=16000";
+/**
+ * Gives the audio smooth, evenly spaced timestamps.
+ *
+ * Tapo cameras send audio with uneven timestamps. The old filter
+ * (aresample=async=16000) "corrected" them by cutting out chunks and inserting
+ * silence several times a second, which made the sound choppy and crackly.
+ * Live view only needs the samples played back in order, so we renumber them.
+ */
+exports.BASE_AUDIO_FILTER = "asetpts=N/SR/TB";
 exports.MIN_AUDIO_VOLUME = 10;
 exports.MAX_AUDIO_VOLUME = 1000;
 // Values tested against 8 kHz pcm_alaw audio, which is what Tapo cameras send.
