@@ -55,6 +55,7 @@ export type CameraConfig = {
     /** Seconds between checks of the camera's own light. */
     lightSensorPollInterval?: number;
 };
+export declare function enhancedVideoFilter(maxWidth?: number, maxHeight?: number): string;
 export declare class CameraAccessory {
     private readonly platform;
     private readonly config;

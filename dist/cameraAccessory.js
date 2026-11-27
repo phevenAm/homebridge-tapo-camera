@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CameraAccessory = void 0;
+exports.enhancedVideoFilter = enhancedVideoFilter;
 const streamingDelegate_1 = require("homebridge-camera-ffmpeg/dist/streamingDelegate");
 const logger_1 = require("homebridge-camera-ffmpeg/dist/logger");
 const tapoCamera_1 = require("./tapoCamera");
@@ -16,11 +17,16 @@ const dns_1 = __importDefault(require("dns"));
 const net_1 = __importDefault(require("net"));
 // Previous libx264 settings, kept for anyone who already chose libx264.
 const BASELINE_X264_OPTIONS = "-preset ultrafast -tune zerolatency -profile:v baseline -level:v 3.1 -g 30";
-// Used with videoEnhance: High profile looks much better at the same bitrate.
-// zerolatency and -bf 0 keep B-frames off, which HomeKit needs.
-const ENHANCED_X264_OPTIONS = "-preset veryfast -tune zerolatency -profile:v high -level:v 4.0 -g 30 -bf 0";
 // Mild spatial + temporal noise reduction (removes grain, mostly at night).
-const ENHANCED_VIDEO_FILTER = "hqdn3d=2:1.5:4:3";
+// The picture is shrunk to the stream size FIRST, so the cleaning works on a
+// 720p picture instead of the full 5MP one. A Raspberry Pi can't keep up with
+// cleaning the full-size picture, and the stream then never starts.
+function enhancedVideoFilter(maxWidth, maxHeight) {
+    const w = Number(maxWidth) > 0 ? Math.round(Number(maxWidth)) : 1280;
+    const h = Number(maxHeight) > 0 ? Math.round(Number(maxHeight)) : 720;
+    return (`scale='min(${w},iw)':'min(${h},ih)':force_original_aspect_ratio=decrease,` +
+        "hqdn3d=1.5:1.5:3:3");
+}
 function seconds(value, fallback, max = 3600) {
     const n = Number(value);
     if (value === undefined || value === null || !Number.isFinite(n) || n < 0) {
@@ -155,9 +161,12 @@ class CameraAccessory {
             vcodec: vcodec,
             // libx264: force Baseline profile and 1s keyframe interval for HomeKit compatibility.
             ...(vcodec === "libx264" && {
-                encoderOptions: enhance ? ENHANCED_X264_OPTIONS : BASELINE_X264_OPTIONS,
+                // Same light settings either way, so the Pi can keep up.
+                encoderOptions: BASELINE_X264_OPTIONS,
             }),
-            ...(enhance && { videoFilter: ENHANCED_VIDEO_FILTER }),
+            ...(enhance && {
+                videoFilter: enhancedVideoFilter(this.config.videoMaxWidth, this.config.videoMaxHeight),
+            }),
             maxWidth: this.config.videoMaxWidth,
             maxHeight: this.config.videoMaxHeight,
             maxFPS: this.config.videoMaxFPS,
