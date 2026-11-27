@@ -1,8 +1,10 @@
-# homebridge-tapo-camera
+# homebridge-tapo-camera-phevenam
 
 Make your TP-Link TAPO security camera compatible with Homekit through Homebridge / HOOBS.
 
-[![verified-by-homebridge](https://badgen.net/badge/homebridge/verified/purple)](https://github.com/homebridge/homebridge/wiki/Verified-Plugins)
+> This is phevenAm's fork of [kopiro/homebridge-tapo-camera](https://github.com/kopiro/homebridge-tapo-camera), maintained here at [phevenAm/homebridge-tapo-camera](https://github.com/phevenAm/homebridge-tapo-camera).
+> It adds sound boost and noise reduction, a cleaner picture option, and presence sensors (motion, person, doorbell press, camera light).
+> It is installed under its own name, so Homebridge does not offer the original plugin's updates over it.
 
 ![photo_2021-11-23 11 57 48](https://user-images.githubusercontent.com/839700/143013358-9f6eed44-3aad-40b0-b1e5-ddc2c5bb24e4.png)
 
@@ -52,11 +54,13 @@ Make sure you activate "Activity Notifications" in the "Status and Notifications
 
 ## Installation
 
-You can install it via Homebridge UI or manually using:
+This fork is not on npm. On the Homebridge Raspberry Pi image, open Terminal in the Homebridge UI and install a built copy from the `install` branch of this repo:
 
 ```sh
-npm -g install homebridge-tapo-camera
+cd /var/lib/homebridge && npm install https://github.com/phevenAm/homebridge-tapo-camera/archive/<commit>.tar.gz
 ```
+
+Use the newest commit on the `install` branch in place of `<commit>`. Only one Tapo camera plugin can be installed at a time, so remove `homebridge-tapo-camera` first if you have it. Your camera settings stay, because they are matched by the `tapo-camera` platform name.
 
 ### Configuration
 
