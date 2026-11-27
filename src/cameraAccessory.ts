@@ -463,6 +463,17 @@ export class CameraAccessory {
           0
         );
       }
+
+      // One line in the normal log each time a sensor turns on.
+      // The doorbell already logs "Doorbell pressed", so it's left out here.
+      const logged: Array<[PresenceSensor | undefined, string]> = [
+        [this.motionPresenceSensor, this.config.motionPresenceSensorName || "Motion Presence"],
+        [this.personSensor, this.config.personSensorName || "Person"],
+        [this.lightSensor, this.config.lightSensorName || "Light On"],
+      ];
+      for (const [sensor, name] of logged) {
+        if (sensor) sensor.onTurnOn = () => this.log.info(`Sensor on: ${name}`);
+      }
     } catch (err) {
       this.log.error("Error setting up presence sensors:", err);
     }

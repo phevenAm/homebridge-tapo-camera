@@ -13,6 +13,8 @@ import type { API, PlatformAccessory, Service } from "homebridge";
  */
 export class PresenceSensor {
   readonly service: Service;
+  /** Called each time the sensor goes from off to on. */
+  onTurnOn?: () => void;
 
   private active = false;
   private offTimer: NodeJS.Timeout | undefined;
@@ -98,7 +100,9 @@ export class PresenceSensor {
   }
 
   private write(active: boolean) {
+    const turnedOn = active && !this.active;
     this.active = active;
+    if (turnedOn) this.onTurnOn?.();
     const { OccupancyDetected } = this.api.hap.Characteristic;
     this.service.updateCharacteristic(
       OccupancyDetected,
