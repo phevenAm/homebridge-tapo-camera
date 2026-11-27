@@ -7,8 +7,15 @@
 
 export type NoiseReductionLevel = "off" | "light" | "medium" | "strong";
 
-/** Keeps audio timestamps steady (stops the pcm_alaw jitter glitches). */
-export const BASE_AUDIO_FILTER = "aresample=async=16000";
+/**
+ * Gives the audio smooth, evenly spaced timestamps.
+ *
+ * Tapo cameras send audio with uneven timestamps. The old filter
+ * (aresample=async=16000) "corrected" them by cutting out chunks and inserting
+ * silence several times a second, which made the sound choppy and crackly.
+ * Live view only needs the samples played back in order, so we renumber them.
+ */
+export const BASE_AUDIO_FILTER = "asetpts=N/SR/TB";
 
 export const MIN_AUDIO_VOLUME = 10;
 export const MAX_AUDIO_VOLUME = 1000;

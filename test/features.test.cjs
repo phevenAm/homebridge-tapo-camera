@@ -25,16 +25,16 @@ const quietLog = Object.assign(() => {}, {
 // ---------------------------------------------------------------- sound
 
 test('sound: no options keeps the old filter exactly', () => {
-  assert.equal(BASE_AUDIO_FILTER, 'aresample=async=16000');
-  assert.equal(buildAudioFilter(), 'aresample=async=16000');
-  assert.equal(buildAudioFilter(100, 'off'), 'aresample=async=16000');
-  assert.equal(buildAudioFilter('nonsense', 'nonsense'), 'aresample=async=16000');
+  assert.equal(BASE_AUDIO_FILTER, 'asetpts=N/SR/TB');
+  assert.equal(buildAudioFilter(), 'asetpts=N/SR/TB');
+  assert.equal(buildAudioFilter(100, 'off'), 'asetpts=N/SR/TB');
+  assert.equal(buildAudioFilter('nonsense', 'nonsense'), 'asetpts=N/SR/TB');
 });
 
 test('sound: boost and noise reduction build a chain with no spaces', () => {
   const chain = buildAudioFilter(300, 'medium');
   assert.ok(!/\s/.test(chain), 'camera-ffmpeg splits on spaces');
-  assert.ok(chain.startsWith('aresample=async=16000,'));
+  assert.ok(chain.startsWith('asetpts=N/SR/TB,'));
   assert.ok(chain.includes('afftdn=nr=24:nf=-40'));
   assert.ok(chain.includes('acompressor='));
   assert.ok(chain.includes('volume=3.00'));
@@ -47,7 +47,7 @@ test('sound: volume is kept within safe limits', () => {
   assert.ok(buildAudioFilter(99999).includes('volume=10.00'));
   assert.ok(buildAudioFilter(1).includes('volume=0.10'));
   // Turning it down needs no compressor or limiter
-  assert.equal(buildAudioFilter(50), 'aresample=async=16000,volume=0.50');
+  assert.equal(buildAudioFilter(50), 'asetpts=N/SR/TB,volume=0.50');
 });
 
 const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0;
@@ -331,7 +331,7 @@ test('accessory: same ID and same existing services; new sensors only when turne
 test('accessory: video settings only change when the new options are set', () => {
   const plain = makeAccessory({}).camera.getVideoConfig();
   assert.equal(plain.vcodec, 'copy');
-  assert.equal(plain.mapaudio, '0:a:0 -af aresample=async=16000');
+  assert.equal(plain.mapaudio, '0:a:0 -af asetpts=N/SR/TB');
   assert.equal(plain.videoFilter, undefined);
   assert.equal(plain.encoderOptions, undefined);
 
