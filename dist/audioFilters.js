@@ -6,7 +6,7 @@
  * used, so existing setups sound the same until a new option is turned on.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MAX_AUDIO_VOLUME = exports.MIN_AUDIO_VOLUME = exports.BASE_AUDIO_FILTER = void 0;
+exports.CRACKLE_FILTERS = exports.MAX_AUDIO_VOLUME = exports.MIN_AUDIO_VOLUME = exports.BASE_AUDIO_FILTER = void 0;
 exports.normaliseVolume = normaliseVolume;
 exports.normaliseNoiseReduction = normaliseNoiseReduction;
 exports.buildAudioFilter = buildAudioFilter;
@@ -47,10 +47,16 @@ function normaliseNoiseReduction(level) {
         ? level
         : "off";
 }
-function buildAudioFilter(volumePercent, noiseReduction) {
+// Repairs clipped peaks, then removes clicks and crackle from the microphone.
+// Done first, before anything makes the sound louder.
+exports.CRACKLE_FILTERS = ["adeclip", "adeclick"];
+function buildAudioFilter(volumePercent, noiseReduction, removeCrackle) {
     const volume = normaliseVolume(volumePercent);
     const noise = normaliseNoiseReduction(noiseReduction);
     const filters = [exports.BASE_AUDIO_FILTER];
+    if (removeCrackle === true) {
+        filters.push(...exports.CRACKLE_FILTERS);
+    }
     if (noise !== "off") {
         filters.push(...NOISE_FILTERS[noise]);
     }

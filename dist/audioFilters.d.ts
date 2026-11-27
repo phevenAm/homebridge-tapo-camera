@@ -18,4 +18,5 @@ export declare const MIN_AUDIO_VOLUME = 10;
 export declare const MAX_AUDIO_VOLUME = 1000;
 export declare function normaliseVolume(volumePercent: unknown): number;
 export declare function normaliseNoiseReduction(level: unknown): NoiseReductionLevel;
-export declare function buildAudioFilter(volumePercent?: unknown, noiseReduction?: unknown): string;
+export declare const CRACKLE_FILTERS: string[];
+export declare function buildAudioFilter(volumePercent?: unknown, noiseReduction?: unknown, removeCrackle?: unknown): string;

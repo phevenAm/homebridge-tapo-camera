@@ -176,7 +176,7 @@ class CameraAccessory {
             forceMax: this.config.videoForceMax,
             // async resampling prevents backward audio DTS from pcm_alaw packet jitter.
             // Volume boost and noise reduction are added after it when turned on.
-            mapaudio: `0:a:0 -af ${(0, audioFilters_1.buildAudioFilter)(this.config.audioVolume, this.config.audioNoiseReduction)}`,
+            mapaudio: `0:a:0 -af ${(0, audioFilters_1.buildAudioFilter)(this.config.audioVolume, this.config.audioNoiseReduction, this.config.audioRemoveCrackle)}`,
             ...(this.config.videoConfig || {}),
             // We add this at the end as the user must not be able to override it
             source: `-rtsp_transport ${this.config.rtspTransport ?? "udp"} -i ${streamUrl}`,

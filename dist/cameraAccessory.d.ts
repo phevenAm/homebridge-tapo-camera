@@ -38,6 +38,7 @@ export type CameraConfig = {
     /** Percent. 100 = unchanged, 300 = three times louder. */
     audioVolume?: number;
     audioNoiseReduction?: NoiseReductionLevel;
+    audioRemoveCrackle?: boolean;
     /** Re-encode with noise reduction and better encoder settings (uses more CPU). */
     videoEnhance?: boolean;
     enableMotionPresenceSensor?: boolean;
