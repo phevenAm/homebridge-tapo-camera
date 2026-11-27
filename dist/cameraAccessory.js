@@ -13,6 +13,7 @@ const audioFilters_1 = require("./audioFilters");
 const presenceSensor_1 = require("./presenceSensor");
 const doorbellListener_1 = require("./doorbellListener");
 const detectionPoller_1 = require("./detectionPoller");
+const maskSecrets_1 = require("./maskSecrets");
 const dns_1 = __importDefault(require("dns"));
 const net_1 = __importDefault(require("net"));
 // Previous libx264 settings, kept for anyone who already chose libx264.
@@ -62,11 +63,11 @@ class CameraAccessory {
     constructor(platform, config) {
         this.platform = platform;
         this.config = config;
-        // @ts-expect-error - private property
-        this.log = {
+        // Passwords are hidden from everything this camera writes to the log.
+        this.log = (0, maskSecrets_1.maskLogger)({
             ...this.platform.log,
             prefix: this.platform.log.prefix + `/${this.config.name}`,
-        };
+        }, [this.config.password, this.config.streamPassword]);
         this.api = this.platform.api;
         this.accessory = new this.api.platformAccessory(this.config.name, this.api.hap.uuid.generate(this.config.name), 17 /* this.api.hap.Categories.CAMERA */);
         this.camera = new tapoCamera_1.TAPOCamera(this.log, this.config);
