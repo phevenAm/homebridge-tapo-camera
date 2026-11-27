@@ -19,7 +19,9 @@ jobs:
   release:
     # Commits pushed with GITHUB_TOKEN do not normally start another workflow,
     # but the explicit guard protects the invariant if GitHub changes that rule.
-    if: github.actor != 'github-actions[bot]'
+    # Only the original repo publishes to npm. On forks (e.g. phevenAm's) this job
+    # is skipped, so pushing to main never bumps versions or tries to publish.
+    if: github.repository == 'kopiro/homebridge-tapo-camera' && github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

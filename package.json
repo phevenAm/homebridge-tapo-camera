@@ -1,6 +1,6 @@
 {
-  "displayName": "Homebridge TAPO Camera",
-  "name": "homebridge-tapo-camera",
+  "displayName": "Homebridge TAPO Camera (phevenAm)",
+  "name": "homebridge-tapo-camera-phevenam",
   "version": "2.9.8-sensors.1",
   "description": "Homebridge plugin for TP-Link TAPO security cameras",
   "main": "dist/index.js",
@@ -19,7 +19,7 @@
     "tplink"
   ],
   "bugs": {
-    "url": "https://github.com/kopiro/homebridge-tapo-camera/issues"
+    "url": "https://github.com/phevenAm/homebridge-tapo-camera/issues"
   },
   "engines": {
     "node": "^18.17.0 || ^20.16.0 || ^22.5.1 || ^24.12.0 || ^26.13.0",
@@ -27,22 +27,24 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/kopiro/homebridge-tapo-camera"
+    "url": "https://github.com/phevenAm/homebridge-tapo-camera"
   },
+  "homepage": "https://github.com/phevenAm/homebridge-tapo-camera#readme",
   "files": [
     "dist",
     "LICENSE",
     "config.schema.json"
   ],
   "author": {
-    "name": "Flavio De Stefano",
-    "email": "destefano.flavio@gmail.com",
-    "url": "https://www.kopiro.me"
+    "name": "phevenAm",
+    "url": "https://github.com/phevenAm"
   },
-  "funding": {
-    "type": "paypal",
-    "url": "https://www.paypal.me/kopiro"
-  },
+  "contributors": [
+    {
+      "name": "Flavio De Stefano (kopiro), original author",
+      "url": "https://github.com/kopiro/homebridge-tapo-camera"
+    }
+  ],
   "dependencies": {
     "homebridge-camera-ffmpeg": "^3.1.4",
     "onvif": "^0.7.4",
