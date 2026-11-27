@@ -51,14 +51,23 @@ export function normaliseNoiseReduction(level: unknown): NoiseReductionLevel {
     : "off";
 }
 
+// Repairs clipped peaks, then removes clicks and crackle from the microphone.
+// Done first, before anything makes the sound louder.
+export const CRACKLE_FILTERS = ["adeclip", "adeclick"];
+
 export function buildAudioFilter(
   volumePercent?: unknown,
-  noiseReduction?: unknown
+  noiseReduction?: unknown,
+  removeCrackle?: unknown
 ): string {
   const volume = normaliseVolume(volumePercent);
   const noise = normaliseNoiseReduction(noiseReduction);
 
   const filters = [BASE_AUDIO_FILTER];
+
+  if (removeCrackle === true) {
+    filters.push(...CRACKLE_FILTERS);
+  }
 
   if (noise !== "off") {
     filters.push(...NOISE_FILTERS[noise]);

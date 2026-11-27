@@ -221,6 +221,11 @@
             "maximum": 1000,
             "description": "100 is normal. 200 is twice as loud, 400 is four times as loud. Loud settings are limited so they don't crackle."
           },
+          "audioRemoveCrackle": {
+            "title": "Remove crackle",
+            "type": "boolean",
+            "description": "Repairs distorted peaks and removes clicks and crackle from the doorbell's microphone. Light on CPU."
+          },
           "audioNoiseReduction": {
             "title": "Sound noise reduction",
             "type": "string",
