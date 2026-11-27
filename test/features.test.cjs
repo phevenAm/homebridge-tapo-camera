@@ -365,3 +365,20 @@ test('passwords never reach the log', () => {
   assert.ok(text.includes('rtsp://administrator:***@192.168.1.147:554/stream1'));
   assert.ok(text.includes('rtsp://u:***@1.2.3.4'));
 });
+
+test('presence sensor: logs once when it turns on, not while it stays on or turns off', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { sensor } = makeSensor(30);
+  let count = 0;
+  sensor.onTurnOn = () => count++;
+  sensor.set(true);
+  sensor.set(true);
+  assert.equal(count, 1);
+  sensor.set(false);
+  t.mock.timers.tick(31000);
+  assert.equal(count, 1);
+  sensor.set(true);
+  assert.equal(count, 2);
+  sensor.pulse(5);
+  assert.equal(count, 2, 'already on');
+});
