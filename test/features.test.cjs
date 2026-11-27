@@ -382,3 +382,12 @@ test('presence sensor: logs once when it turns on, not while it stays on or turn
   sensor.pulse(5);
   assert.equal(count, 2, 'already on');
 });
+
+test('remove crackle: repairs clipping and clicks before any boost', () => {
+  assert.equal(buildAudioFilter(100, 'off', false), 'asetpts=N/SR/TB');
+  assert.equal(buildAudioFilter(100, 'off', true), 'asetpts=N/SR/TB,adeclip,adeclick');
+  const chain = buildAudioFilter(400, 'light', true);
+  assert.ok(chain.startsWith('asetpts=N/SR/TB,adeclip,adeclick,highpass'));
+  assert.ok(chain.indexOf('adeclick') < chain.indexOf('volume='));
+  assert.ok(!chain.includes(' '));
+});

@@ -64,6 +64,7 @@ export type CameraConfig = {
   /** Percent. 100 = unchanged, 300 = three times louder. */
   audioVolume?: number;
   audioNoiseReduction?: NoiseReductionLevel;
+  audioRemoveCrackle?: boolean;
 
   // Picture
   /** Re-encode with noise reduction and better encoder settings (uses more CPU). */
@@ -327,7 +328,8 @@ export class CameraAccessory {
       // Volume boost and noise reduction are added after it when turned on.
       mapaudio: `0:a:0 -af ${buildAudioFilter(
         this.config.audioVolume,
-        this.config.audioNoiseReduction
+        this.config.audioNoiseReduction,
+        this.config.audioRemoveCrackle
       )}`,
       ...(this.config.videoConfig || {}),
       // We add this at the end as the user must not be able to override it
