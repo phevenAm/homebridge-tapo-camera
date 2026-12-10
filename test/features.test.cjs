@@ -391,3 +391,74 @@ test('remove crackle: repairs clipping and clicks before any boost', () => {
   assert.ok(chain.indexOf('adeclick') < chain.indexOf('volume='));
   assert.ok(!chain.includes(' '));
 });
+
+// ---------------------------------------------------------------- live view
+
+test('live view: event history checks pause while it is open, then carry on', async () => {
+  let liveViewOpen = false;
+  let calls = 0;
+  const camera = {
+    async getClockOffsetSeconds() { calls++; return 0; },
+    async getDetectionEvents() { calls++; return []; },
+  };
+  const poller = new DetectionPoller(camera, quietLog, 5, () => {}, Date.now, () => liveViewOpen);
+
+  await poller.poll();
+  assert.equal(calls, 2); // clock + history
+
+  liveViewOpen = true;
+  await poller.poll();
+  await poller.poll();
+  assert.equal(calls, 2, 'no requests to the camera while live view is open');
+
+  liveViewOpen = false;
+  await poller.poll();
+  assert.equal(calls, 3, 'history checks resume when live view closes');
+});
+
+test('live view: light checks pause while it is open and the change is logged', async () => {
+  const { camera } = makeAccessory({});
+  const lines = [];
+  camera.log = Object.assign(() => {}, { debug() {}, info(m) { lines.push(m); }, warn() {}, error() {} });
+  let lightCalls = 0;
+  camera.camera.getLightOn = async () => { lightCalls++; return false; };
+
+  const sessions = new Map();
+  camera.streamingDelegate = { ongoingSessions: sessions };
+
+  await camera.checkLight();
+  assert.equal(lightCalls, 1);
+  assert.equal(lines.length, 0, 'nothing logged when live view was never open');
+
+  sessions.set('a', {});
+  await camera.checkLight();
+  await camera.checkLight();
+  assert.equal(lightCalls, 1, 'no light requests while live view is open');
+
+  sessions.delete('a');
+  await camera.checkLight();
+  assert.equal(lightCalls, 2);
+  assert.equal(lines.length, 2, 'one line when it opens, one when it closes');
+  assert.match(lines[0], /pausing/);
+  assert.match(lines[1], /back on/);
+});
+
+test('live view: no camera streaming set up means checks never pause', () => {
+  const { camera } = makeAccessory({});
+  assert.equal(camera.isLiveViewOpen(), false);
+});
+
+test('live view: a stream that is never reported stopped does not pause checks for good', () => {
+  const { camera } = makeAccessory({});
+  camera.log = quietLog;
+  camera.streamingDelegate = { ongoingSessions: new Map([['stuck', {}]]) };
+  const t0 = 1_000_000;
+  assert.equal(camera.isLiveViewOpen(t0), true);
+  assert.equal(camera.isLiveViewOpen(t0 + 14 * 60_000), true);
+  assert.equal(camera.isLiveViewOpen(t0 + 16 * 60_000), false);
+  // A new live view after the old one clears starts a fresh pause.
+  camera.streamingDelegate.ongoingSessions.clear();
+  assert.equal(camera.isLiveViewOpen(t0 + 17 * 60_000), false);
+  camera.streamingDelegate.ongoingSessions.set('new', {});
+  assert.equal(camera.isLiveViewOpen(t0 + 18 * 60_000), true);
+});
