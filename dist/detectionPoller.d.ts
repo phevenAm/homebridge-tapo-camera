@@ -20,6 +20,7 @@ export declare class DetectionPoller {
     private readonly intervalSeconds;
     private readonly onEvent;
     private readonly now;
+    private readonly isPaused;
     private timer;
     private clockOffset;
     private clockCheckedAt;
@@ -27,7 +28,7 @@ export declare class DetectionPoller {
     private primed;
     private busy;
     private warned;
-    constructor(camera: DetectionSource, log: Logging, intervalSeconds: number, onEvent: (kind: DetectionKind) => void, now?: () => number);
+    constructor(camera: DetectionSource, log: Logging, intervalSeconds: number, onEvent: (kind: DetectionKind) => void, now?: () => number, isPaused?: () => boolean);
     start(): void;
     stop(): void;
     poll(): Promise<void>;

@@ -22,6 +22,7 @@ class DetectionPoller {
     intervalSeconds;
     onEvent;
     now;
+    isPaused;
     timer;
     clockOffset;
     clockCheckedAt = 0;
@@ -29,12 +30,15 @@ class DetectionPoller {
     primed = false;
     busy = false;
     warned = false;
-    constructor(camera, log, intervalSeconds, onEvent, now = Date.now) {
+    constructor(camera, log, intervalSeconds, onEvent, now = Date.now, 
+    // While this returns true, checks are skipped (e.g. during live view).
+    isPaused = () => false) {
         this.camera = camera;
         this.log = log;
         this.intervalSeconds = intervalSeconds;
         this.onEvent = onEvent;
         this.now = now;
+        this.isPaused = isPaused;
     }
     start() {
         if (this.intervalSeconds <= 0 || this.timer) {
@@ -50,7 +54,7 @@ class DetectionPoller {
         }
     }
     async poll() {
-        if (this.busy) {
+        if (this.busy || this.isPaused()) {
             return;
         }
         this.busy = true;

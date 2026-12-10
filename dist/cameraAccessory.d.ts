@@ -79,6 +79,9 @@ export declare class CameraAccessory {
     private detectionPoller;
     private lightPollTick;
     private lightCheckTimeout;
+    private streamingDelegate;
+    private checksPausedForLiveView;
+    private liveViewOpenSince;
     private lightUnsupportedWarned;
     private unsubscribeDoorbell;
     private readonly randomSeed;
@@ -103,6 +106,12 @@ export declare class CameraAccessory {
     private connectOnvifPresence;
     private listenForDoorbell;
     private onDoorbellPress;
+    /**
+     * True while the live view is open. Tapo cameras have little processing
+     * power, and the event history and light checks can make the live picture
+     * and sound chop, so those checks wait until the live view closes.
+     */
+    isLiveViewOpen(now?: number): boolean;
     private checkLight;
     private setupPolling;
     private getStatusAndNotify;
