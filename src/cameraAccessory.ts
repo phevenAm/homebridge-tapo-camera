@@ -103,6 +103,9 @@ export function enhancedVideoFilter(maxWidth?: number, maxHeight?: number): stri
   );
 }
 
+// Longest time the event history and light checks stay paused for live view.
+const MAX_LIVE_VIEW_PAUSE_MS = 15 * 60 * 1000;
+
 function seconds(value: unknown, fallback: number, max = 3600): number {
   const n = Number(value);
   if (value === undefined || value === null || !Number.isFinite(n) || n < 0) {
@@ -137,6 +140,9 @@ export class CameraAccessory {
   private detectionPoller: DetectionPoller | undefined;
   private lightPollTick: NodeJS.Timeout | undefined;
   private lightCheckTimeout: NodeJS.Timeout | undefined;
+  private streamingDelegate: StreamingDelegate | undefined;
+  private checksPausedForLiveView = false;
+  private liveViewOpenSince = 0;
   private lightUnsupportedWarned = false;
   private unsubscribeDoorbell: (() => void) | undefined;
 
@@ -370,6 +376,7 @@ export class CameraAccessory {
         this.api.hap
       );
 
+      this.streamingDelegate = delegate;
       this.accessory.configureController(delegate.controller);
 
       this.log.debug("Camera streaming setup done");
@@ -513,7 +520,9 @@ export class CameraAccessory {
               this.onDoorbellPress("event history");
             }
           }
-        }
+        },
+        Date.now,
+        () => this.isLiveViewOpen()
       );
       setTimeout(() => this.detectionPoller?.start(), this.randomSeed * 3_000);
     }
@@ -581,7 +590,37 @@ export class CameraAccessory {
     this.doorbellSensor?.pulse();
   }
 
+  /**
+   * True while the live view is open. Tapo cameras have little processing
+   * power, and the event history and light checks can make the live picture
+   * and sound chop, so those checks wait until the live view closes.
+   */
+  isLiveViewOpen(now = Date.now()): boolean {
+    let open = (this.streamingDelegate?.ongoingSessions.size ?? 0) > 0;
+    if (!open) {
+      this.liveViewOpenSince = 0;
+    } else if (!this.liveViewOpenSince) {
+      this.liveViewOpenSince = now;
+    } else if (now - this.liveViewOpenSince > MAX_LIVE_VIEW_PAUSE_MS) {
+      // Safety net in case a stream is never reported as stopped: the
+      // sensors must not stay paused for good.
+      open = false;
+    }
+    if (open !== this.checksPausedForLiveView) {
+      this.checksPausedForLiveView = open;
+      this.log.info(
+        open
+          ? "Live view open: pausing event history and light checks"
+          : "Event history and light checks back on"
+      );
+    }
+    return open;
+  }
+
   private async checkLight() {
+    if (this.isLiveViewOpen()) {
+      return;
+    }
     try {
       const on = await this.camera.getLightOn();
       if (on === undefined) {

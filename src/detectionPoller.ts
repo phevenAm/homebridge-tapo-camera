@@ -46,7 +46,9 @@ export class DetectionPoller {
     private readonly log: Logging,
     private readonly intervalSeconds: number,
     private readonly onEvent: (kind: DetectionKind) => void,
-    private readonly now: () => number = Date.now
+    private readonly now: () => number = Date.now,
+    // While this returns true, checks are skipped (e.g. during live view).
+    private readonly isPaused: () => boolean = () => false
   ) {}
 
   start() {
@@ -65,7 +67,7 @@ export class DetectionPoller {
   }
 
   async poll(): Promise<void> {
-    if (this.busy) {
+    if (this.busy || this.isPaused()) {
       return;
     }
     this.busy = true;
