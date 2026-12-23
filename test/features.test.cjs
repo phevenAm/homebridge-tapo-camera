@@ -16,7 +16,7 @@ const { DoorbellListener } = require('../dist/doorbellListener');
 const { DetectionPoller, classifyAlarmType } = require('../dist/detectionPoller');
 const { OnvifCamera } = require('../dist/onvifCamera');
 const { TAPOCamera } = require('../dist/tapoCamera');
-const { CameraAccessory } = require('../dist/cameraAccessory');
+const { CameraAccessory, isNetworkError } = require('../dist/cameraAccessory');
 
 const quietLog = Object.assign(() => {}, {
   debug() {}, info() {}, warn() {}, error() {}, prefix: 'test',
@@ -544,4 +544,53 @@ test('person: event history turns it on when ONVIF is quiet', async () => {
   await camera.setup();
   camera.onPersonFromHistory();
   assert.equal(camera.personSensor.isActive, true);
+});
+
+// ---------------------------------------------------------------- startup
+
+function fetchFailed(code, message) {
+  const err = new TypeError('fetch failed');
+  err.cause = Object.assign(new Error(message), { code });
+  return err;
+}
+
+test('startup: keeps trying when the camera closes the connection, then sets up once', async () => {
+  const { camera, published } = makeAccessory({});
+  const warnings = [];
+  camera.log = Object.assign(() => {}, { debug() {}, info() {}, warn(m) { warnings.push(m); }, error() {} });
+  camera.startupRetryDelaysMs = [1, 1];
+  let calls = 0;
+  camera.camera.getBasicInfo = async () => {
+    calls++;
+    if (calls <= 3) throw fetchFailed('UND_ERR_SOCKET', 'other side closed');
+    return { device_info: 'D235', mac: 'AA', sw_version: '1' };
+  };
+  await camera.setup();
+  assert.equal(calls, 4);
+  assert.equal(warnings.length, 3);
+  assert.match(warnings[0], /didn't answer at startup \(other side closed\)/);
+  assert.equal(published.length, 1, 'the accessory is published once, not once per try');
+});
+
+test('startup: a wrong password or lockout is not retried', async () => {
+  const { camera } = makeAccessory({});
+  camera.startupRetryDelaysMs = [1];
+  let calls = 0;
+  camera.camera.getBasicInfo = async () => { calls++; throw new Error('Invalid authentication data'); };
+  await assert.rejects(camera.setup(), /Invalid authentication data/);
+  assert.equal(calls, 1);
+
+  calls = 0;
+  camera.camera.getBasicInfo = async () => { calls++; throw new Error('Temporary Suspension: Try again in 1800 seconds'); };
+  await assert.rejects(camera.setup(), /Try again in 1800 seconds/);
+  assert.equal(calls, 1, 'lockouts go to the existing wait-and-retry, unchanged');
+});
+
+test('startup: which errors count as "camera not reachable"', () => {
+  assert.equal(isNetworkError(fetchFailed('UND_ERR_SOCKET', 'other side closed')), true);
+  assert.equal(isNetworkError(fetchFailed('ECONNREFUSED', 'connect ECONNREFUSED')), true);
+  assert.equal(isNetworkError(fetchFailed('UND_ERR_CONNECT_TIMEOUT', 'Connect Timeout Error')), true);
+  assert.equal(isNetworkError(Object.assign(new Error('x'), { code: 'EHOSTUNREACH' })), true);
+  assert.equal(isNetworkError(new Error('Invalid authentication data')), false);
+  assert.equal(isNetworkError('nope'), false);
 });

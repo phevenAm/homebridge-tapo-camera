@@ -103,6 +103,31 @@ export function enhancedVideoFilter(maxWidth?: number, maxHeight?: number): stri
   );
 }
 
+const NETWORK_ERROR_CODE =
+  /^(UND_ERR|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|EPIPE|EAI_AGAIN)/;
+
+/** True when the camera couldn't be reached, as opposed to refusing a login. */
+export function isNetworkError(err: unknown): boolean {
+  if (!(err instanceof Error)) {
+    return false;
+  }
+  const code =
+    (err as { code?: unknown }).code ??
+    (err as { cause?: { code?: unknown } }).cause?.code;
+  if (typeof code === "string" && NETWORK_ERROR_CODE.test(code)) {
+    return true;
+  }
+  return err.message === "fetch failed";
+}
+
+function networkErrorReason(err: unknown): string {
+  const cause = (err as { cause?: { message?: unknown } })?.cause?.message;
+  if (typeof cause === "string" && cause) {
+    return cause;
+  }
+  return err instanceof Error ? err.message : String(err);
+}
+
 // Longest time the event history and light checks stay paused for live view.
 const MAX_LIVE_VIEW_PAUSE_MS = 15 * 60 * 1000;
 
@@ -543,6 +568,37 @@ export class CameraAccessory {
     this.unsubscribeDoorbell?.();
   }
 
+  /** Wait times between tries when the camera doesn't answer at startup. */
+  startupRetryDelaysMs = [15_000, 30_000, 60_000, 120_000, 300_000];
+
+  /**
+   * The first request to the camera when Homebridge starts. If the camera
+   * doesn't answer (busy, rebooting, Wi-Fi blip), keep trying instead of
+   * giving up until the next restart. A wrong password or a login lockout is
+   * passed on straight away: trying again would only extend a lockout.
+   */
+  private async getBasicInfoAtStartup() {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const info = await this.camera.getBasicInfo();
+        if (attempt > 0) {
+          this.log.info("Camera answered. Carrying on with setup.");
+        }
+        return info;
+      } catch (err) {
+        if (!isNetworkError(err)) {
+          throw err;
+        }
+        const delays = this.startupRetryDelaysMs;
+        const wait = delays[Math.min(attempt, delays.length - 1)];
+        this.log.warn(
+          `Camera didn't answer at startup (${networkErrorReason(err)}). Trying again in ${Math.round(wait / 1000)} seconds.`
+        );
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
+    }
+  }
+
   /** A person found in the camera's event history (the backup source). */
   onPersonFromHistory() {
     if (!this.personSensor) {
@@ -710,7 +766,7 @@ export class CameraAccessory {
   }
 
   async setup() {
-    const basicInfo = await this.camera.getBasicInfo();
+    const basicInfo = await this.getBasicInfoAtStartup();
     this.log.debug("Basic info", basicInfo);
 
     this.accessory.on(PlatformAccessoryEvent.IDENTIFY, () => {
