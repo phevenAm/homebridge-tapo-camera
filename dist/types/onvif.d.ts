@@ -241,6 +241,7 @@ export interface CamOptions {
 export interface Cam extends EventEmitter {
     connect(callback: ConnectionCallback): void;
     on(event: "event", listener: (message: NotificationMessage) => void): this;
+    on(event: "eventsError", listener: (error: unknown) => void): this;
     getDeviceInformation(callback: (error: Error, deviceInformation: DeviceInformation) => void): void;
     getProfiles(callback: (error: Error, profiles: Profile[]) => void): void;
     videoSources: VideoSource[];

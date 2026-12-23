@@ -103,6 +103,8 @@ export declare class CameraAccessory {
     private setupPresenceSensors;
     private startPresenceSources;
     private stopPresenceSources;
+    /** A person found in the camera's event history (the backup source). */
+    onPersonFromHistory(): void;
     private connectOnvifPresence;
     private listenForDoorbell;
     private onDoorbellPress;

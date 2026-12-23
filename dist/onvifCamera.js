@@ -11,7 +11,8 @@ class OnvifCamera {
     events;
     device;
     lastMotionValue = false;
-    lastPersonValue = false;
+    reconnectTimer;
+    eventsErrorLogged = false;
     kOnvifPort = 2020;
     constructor(log, config) {
         this.log = log;
@@ -58,6 +59,7 @@ class OnvifCamera {
         this.log.debug("Restarting ONVIF connection...");
         if (this.device) {
             this.device.removeAllListeners("event");
+            this.device.removeAllListeners("eventsError");
             this.device = undefined;
         }
         try {
@@ -72,8 +74,12 @@ class OnvifCamera {
     async startOnvifListener() {
         const onvifDevice = await this.getDevice();
         this.log.debug("Starting ONVIF listener...");
+        // The onvif library stops asking the camera for events after some errors
+        // and never starts again, so motion and person events would silently stop.
+        onvifDevice.on("eventsError", (err) => this.onEventsError(err));
         onvifDevice.on("event", (event) => {
             this.log.debug("ONVIF event", event?.topic?._);
+            this.eventsErrorLogged = false;
             if (event?.topic?._?.match(/RuleEngine\/CellMotionDetector\/Motion$/)) {
                 const motion = event.message.message.data.simpleItem.$.Value;
                 if (motion !== this.lastMotionValue) {
@@ -88,15 +94,32 @@ class OnvifCamera {
             // (PeopleDetector/People, TPSmartEventDetector/TPSmartEvent,
             // CellMotionDetector/People...), but all of them carry an "IsPeople"
             // data item, so we look for that instead of a fixed topic.
+            // Every yes and no is passed on, not just changes: if one "no" goes
+            // missing, the next "yes" must still turn the sensor on.
             const person = OnvifCamera.findDataItem(event, "IsPeople");
             if (person !== undefined) {
-                const detected = person === true || person === "true";
-                if (detected !== this.lastPersonValue) {
-                    this.lastPersonValue = detected;
-                    this.events?.emit("person", detected);
-                }
+                this.events?.emit("person", person === true || person === "true");
             }
         });
+    }
+    /** Reconnects 30 s after the onvif library reports an events error. */
+    onEventsError(err) {
+        const reason = err instanceof Error ? err.message : String(err);
+        if (!this.eventsErrorLogged) {
+            this.eventsErrorLogged = true;
+            this.log.warn(`Lost the camera's live motion and person events (${reason}). Reconnecting in 30 seconds.`);
+        }
+        else {
+            this.log.debug("ONVIF events error", reason);
+        }
+        if (this.reconnectTimer) {
+            return;
+        }
+        this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = undefined;
+            void this.restartOnvifConnection();
+        }, 30_000);
+        this.reconnectTimer.unref?.();
     }
     /**
      * Returns the value of a named ONVIF data item, or undefined if the event

@@ -286,11 +286,8 @@ class CameraAccessory {
         const pollSeconds = seconds(this.config.eventPollInterval, 5, 300);
         if ((this.personSensor || this.doorbellSensor) && pollSeconds > 0) {
             this.detectionPoller = new detectionPoller_1.DetectionPoller(this.camera, this.log, pollSeconds, (kind) => {
-                if (kind === "person" && this.personSensor) {
-                    // ONVIF already reports this person live; don't cut it short.
-                    if (!this.onvifPersonActive) {
-                        this.personSensor.pulse();
-                    }
+                if (kind === "person") {
+                    this.onPersonFromHistory();
                 }
                 else if (kind === "doorbell" && this.doorbellSensor) {
                     // Already caught by the instant UDP signal.
@@ -315,6 +312,18 @@ class CameraAccessory {
         if (this.lightCheckTimeout)
             clearTimeout(this.lightCheckTimeout);
         this.unsubscribeDoorbell?.();
+    }
+    /** A person found in the camera's event history (the backup source). */
+    onPersonFromHistory() {
+        if (!this.personSensor) {
+            return;
+        }
+        // ONVIF already reports this person live; don't cut it short. If that
+        // "yes" never got its "no", the sensor will have cleared itself by now,
+        // so turn it on again.
+        if (!(this.onvifPersonActive && this.personSensor.isActive)) {
+            this.personSensor.pulse();
+        }
     }
     async connectOnvifPresence() {
         try {

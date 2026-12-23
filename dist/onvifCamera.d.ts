@@ -8,7 +8,8 @@ export declare class OnvifCamera {
     private events;
     private device;
     private lastMotionValue;
-    private lastPersonValue;
+    private reconnectTimer;
+    private eventsErrorLogged;
     private readonly kOnvifPort;
     constructor(log: Logging, config: CameraConfig);
     private getDevice;
@@ -16,6 +17,8 @@ export declare class OnvifCamera {
     getEventEmitter(): Promise<EventEmitter<any>>;
     restartOnvifConnection(): Promise<boolean>;
     private startOnvifListener;
+    /** Reconnects 30 s after the onvif library reports an events error. */
+    private onEventsError;
     /**
      * Returns the value of a named ONVIF data item, or undefined if the event
      * doesn't have it. The onvif library gives a single object when there is one
