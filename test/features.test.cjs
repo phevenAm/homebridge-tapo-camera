@@ -179,9 +179,64 @@ test('ONVIF: person events from Tapo topics, motion unchanged', async () => {
   assert.deepEqual(seen, [
     ['motion', true],
     ['person', true],
+    ['person', true],
     ['person', false],
     ['motion', false],
   ]);
+});
+
+test('ONVIF: a missing "no" does not swallow the next person', async () => {
+  const cam = new OnvifCamera(quietLog, {});
+  const device = new EventEmitter();
+  cam.device = device;
+  cam.events = new EventEmitter();
+  const seen = [];
+  cam.events.on('person', (v) => seen.push(v));
+  await cam.startOnvifListener();
+
+  device.emit('event', onvifEvent('tns1:RuleEngine/PeopleDetector/People', [['IsPeople', true]]));
+  // ...the "no" never arrives...
+  device.emit('event', onvifEvent('tns1:RuleEngine/PeopleDetector/People', [['IsPeople', true]]));
+  assert.deepEqual(seen, [true, true]);
+});
+
+test('ONVIF: after an events error it reconnects once, 30 s later', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const warnings = [];
+  const log = Object.assign(() => {}, { debug() {}, info() {}, warn(m) { warnings.push(m); }, error() {} });
+  const cam = new OnvifCamera(log, {});
+  const device = new EventEmitter();
+  cam.device = device;
+  cam.events = new EventEmitter();
+  await cam.startOnvifListener();
+  let restarts = 0;
+  cam.restartOnvifConnection = async () => { restarts++; return true; };
+
+  device.emit('eventsError', new Error('SOAP fault'));
+  device.emit('eventsError', new Error('SOAP fault'));
+  assert.equal(warnings.length, 1, 'warns once, not for every error');
+  assert.match(warnings[0], /Reconnecting in 30 seconds/);
+
+  t.mock.timers.tick(29_000);
+  assert.equal(restarts, 0);
+  t.mock.timers.tick(1_000);
+  assert.equal(restarts, 1, 'one reconnect for the burst of errors');
+});
+
+test('ONVIF: reconnecting drops the old connection\'s listeners', async () => {
+  const cam = new OnvifCamera(quietLog, {});
+  const oldDevice = new EventEmitter();
+  cam.device = oldDevice;
+  cam.events = new EventEmitter();
+  await cam.startOnvifListener();
+  assert.equal(oldDevice.listenerCount('eventsError'), 1);
+
+  const newDevice = new EventEmitter();
+  cam.getDevice = async () => { cam.device = newDevice; return newDevice; };
+  assert.equal(await cam.restartOnvifConnection(), true);
+  assert.equal(oldDevice.listenerCount('event'), 0);
+  assert.equal(oldDevice.listenerCount('eventsError'), 0);
+  assert.equal(newDevice.listenerCount('eventsError'), 1);
 });
 
 // ---------------------------------------------------------------- event history
@@ -461,4 +516,32 @@ test('live view: a stream that is never reported stopped does not pause checks f
   assert.equal(camera.isLiveViewOpen(t0 + 17 * 60_000), false);
   camera.streamingDelegate.ongoingSessions.set('new', {});
   assert.equal(camera.isLiveViewOpen(t0 + 18 * 60_000), true);
+});
+
+// ---------------------------------------------------------------- person sensor
+
+test('person: event history still turns it on after a "yes" that never got its "no"', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { camera } = makeAccessory({ enablePersonSensor: true });
+  await camera.setup();
+  const sensor = camera.personSensor;
+  assert.ok(sensor);
+  camera.onvifPersonActive = true; // ONVIF said yes...
+  sensor.set(true);
+
+  camera.onPersonFromHistory();
+  assert.equal(sensor.isActive, true, 'live ONVIF person is left alone');
+
+  t.mock.timers.tick(301_000); // ...the "no" never came, so the sensor cleared itself
+  assert.equal(sensor.isActive, false);
+
+  camera.onPersonFromHistory();
+  assert.equal(sensor.isActive, true, 'the next person from event history turns it on');
+});
+
+test('person: event history turns it on when ONVIF is quiet', async () => {
+  const { camera } = makeAccessory({ enablePersonSensor: true });
+  await camera.setup();
+  camera.onPersonFromHistory();
+  assert.equal(camera.personSensor.isActive, true);
 });
