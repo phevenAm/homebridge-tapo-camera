@@ -57,6 +57,8 @@ export type CameraConfig = {
     lightSensorPollInterval?: number;
 };
 export declare function enhancedVideoFilter(maxWidth?: number, maxHeight?: number): string;
+/** True when the camera couldn't be reached, as opposed to refusing a login. */
+export declare function isNetworkError(err: unknown): boolean;
 export declare class CameraAccessory {
     private readonly platform;
     private readonly config;
@@ -103,6 +105,15 @@ export declare class CameraAccessory {
     private setupPresenceSensors;
     private startPresenceSources;
     private stopPresenceSources;
+    /** Wait times between tries when the camera doesn't answer at startup. */
+    startupRetryDelaysMs: number[];
+    /**
+     * The first request to the camera when Homebridge starts. If the camera
+     * doesn't answer (busy, rebooting, Wi-Fi blip), keep trying instead of
+     * giving up until the next restart. A wrong password or a login lockout is
+     * passed on straight away: trying again would only extend a lockout.
+     */
+    private getBasicInfoAtStartup;
     /** A person found in the camera's event history (the backup source). */
     onPersonFromHistory(): void;
     private connectOnvifPresence;

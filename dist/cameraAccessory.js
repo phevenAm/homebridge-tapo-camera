@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CameraAccessory = void 0;
 exports.enhancedVideoFilter = enhancedVideoFilter;
+exports.isNetworkError = isNetworkError;
 const streamingDelegate_1 = require("homebridge-camera-ffmpeg/dist/streamingDelegate");
 const logger_1 = require("homebridge-camera-ffmpeg/dist/logger");
 const tapoCamera_1 = require("./tapoCamera");
@@ -27,6 +28,26 @@ function enhancedVideoFilter(maxWidth, maxHeight) {
     const h = Number(maxHeight) > 0 ? Math.round(Number(maxHeight)) : 720;
     return (`scale='min(${w},iw)':'min(${h},ih)':force_original_aspect_ratio=decrease,` +
         "hqdn3d=1.5:1.5:3:3");
+}
+const NETWORK_ERROR_CODE = /^(UND_ERR|ECONNRESET|ECONNREFUSED|ECONNABORTED|ETIMEDOUT|EHOSTUNREACH|EHOSTDOWN|ENETUNREACH|EPIPE|EAI_AGAIN)/;
+/** True when the camera couldn't be reached, as opposed to refusing a login. */
+function isNetworkError(err) {
+    if (!(err instanceof Error)) {
+        return false;
+    }
+    const code = err.code ??
+        err.cause?.code;
+    if (typeof code === "string" && NETWORK_ERROR_CODE.test(code)) {
+        return true;
+    }
+    return err.message === "fetch failed";
+}
+function networkErrorReason(err) {
+    const cause = err?.cause?.message;
+    if (typeof cause === "string" && cause) {
+        return cause;
+    }
+    return err instanceof Error ? err.message : String(err);
 }
 // Longest time the event history and light checks stay paused for live view.
 const MAX_LIVE_VIEW_PAUSE_MS = 15 * 60 * 1000;
@@ -313,6 +334,34 @@ class CameraAccessory {
             clearTimeout(this.lightCheckTimeout);
         this.unsubscribeDoorbell?.();
     }
+    /** Wait times between tries when the camera doesn't answer at startup. */
+    startupRetryDelaysMs = [15_000, 30_000, 60_000, 120_000, 300_000];
+    /**
+     * The first request to the camera when Homebridge starts. If the camera
+     * doesn't answer (busy, rebooting, Wi-Fi blip), keep trying instead of
+     * giving up until the next restart. A wrong password or a login lockout is
+     * passed on straight away: trying again would only extend a lockout.
+     */
+    async getBasicInfoAtStartup() {
+        for (let attempt = 0;; attempt++) {
+            try {
+                const info = await this.camera.getBasicInfo();
+                if (attempt > 0) {
+                    this.log.info("Camera answered. Carrying on with setup.");
+                }
+                return info;
+            }
+            catch (err) {
+                if (!isNetworkError(err)) {
+                    throw err;
+                }
+                const delays = this.startupRetryDelaysMs;
+                const wait = delays[Math.min(attempt, delays.length - 1)];
+                this.log.warn(`Camera didn't answer at startup (${networkErrorReason(err)}). Trying again in ${Math.round(wait / 1000)} seconds.`);
+                await new Promise((resolve) => setTimeout(resolve, wait));
+            }
+        }
+    }
     /** A person found in the camera's event history (the backup source). */
     onPersonFromHistory() {
         if (!this.personSensor) {
@@ -460,7 +509,7 @@ class CameraAccessory {
         }
     }
     async setup() {
-        const basicInfo = await this.camera.getBasicInfo();
+        const basicInfo = await this.getBasicInfoAtStartup();
         this.log.debug("Basic info", basicInfo);
         this.accessory.on("identify" /* PlatformAccessoryEvent.IDENTIFY */, () => {
             this.log.info("Identify requested", basicInfo);
