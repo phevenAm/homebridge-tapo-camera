@@ -9,15 +9,21 @@ export declare class OnvifCamera {
     private device;
     private lastMotionValue;
     private reconnectTimer;
+    private connecting;
     private eventsErrorLogged;
     private readonly kOnvifPort;
     constructor(log: Logging, config: CameraConfig);
     private getDevice;
+    /** True when connected, or while a connection is being made. */
     get onvifConnected(): boolean;
     getEventEmitter(): Promise<EventEmitter<any>>;
     restartOnvifConnection(): Promise<boolean>;
+    private connectListener;
     private startOnvifListener;
-    /** Reconnects 30 s after the onvif library reports an events error. */
+    /**
+     * The onvif library retries network errors by itself. After other errors
+     * it can stop asking the camera for events for good, so reconnect 30 s later.
+     */
     private onEventsError;
     /**
      * Returns the value of a named ONVIF data item, or undefined if the event
