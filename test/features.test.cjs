@@ -594,3 +594,46 @@ test('startup: which errors count as "camera not reachable"', () => {
   assert.equal(isNetworkError(new Error('Invalid authentication data')), false);
   assert.equal(isNetworkError('nope'), false);
 });
+
+test('ONVIF: many restarts at once make only one connection', async () => {
+  const cam = new OnvifCamera(quietLog, {});
+  cam.events = new EventEmitter();
+  let connects = 0;
+  let finish;
+  const device = new EventEmitter();
+  cam.getDevice = () => {
+    connects++;
+    return new Promise((resolve) => { finish = () => { cam.device = device; resolve(device); }; });
+  };
+
+  // Home reads five switches at startup; each used to start its own connection.
+  const results = Promise.all([1, 2, 3, 4, 5].map(() => cam.restartOnvifConnection()));
+  assert.equal(cam.onvifConnected, true, 'counts as connected while connecting, so no more restarts start');
+  finish();
+  assert.deepEqual(await results, [true, true, true, true, true]);
+  assert.equal(connects, 1);
+  assert.equal(device.listenerCount('event'), 1, 'one listener, so each event is handled once');
+});
+
+test('ONVIF: network errors are left to the onvif library, other errors reconnect', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const warnings = [];
+  const log = Object.assign(() => {}, { debug() {}, info() {}, warn(m) { warnings.push(m); }, error() {} });
+  const cam = new OnvifCamera(log, {});
+  const device = new EventEmitter();
+  cam.device = device;
+  cam.events = new EventEmitter();
+  await cam.startOnvifListener();
+  let restarts = 0;
+  cam.restartOnvifConnection = async () => { restarts++; return true; };
+
+  device.emit('eventsError', Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }));
+  t.mock.timers.tick(60_000);
+  assert.equal(restarts, 0, 'the library retries socket hang ups itself');
+  assert.equal(warnings.length, 0);
+
+  device.emit('eventsError', new Error('ter:TooManySubscriptions'));
+  t.mock.timers.tick(30_000);
+  assert.equal(restarts, 1);
+  assert.equal(warnings.length, 1);
+});

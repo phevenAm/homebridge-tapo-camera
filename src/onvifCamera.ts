@@ -10,11 +10,15 @@ import {
 import { Cam } from "onvif";
 import { EventEmitter } from "stream";
 
+// Error codes the onvif library already retries by itself (lib/events.js).
+const LIBRARY_RETRIES = new Set(["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "ENETUNREACH"]);
+
 export class OnvifCamera {
   private events: EventEmitter | undefined;
   private device: Cam | undefined;
   private lastMotionValue = false;
   private reconnectTimer: NodeJS.Timeout | undefined;
+  private connecting: Promise<void> | undefined;
   private eventsErrorLogged = false;
 
   private readonly kOnvifPort = 2020;
@@ -46,8 +50,9 @@ export class OnvifCamera {
     });
   }
 
+  /** True when connected, or while a connection is being made. */
   get onvifConnected(): boolean {
-    return !!this.device;
+    return !!this.device || !!this.connecting;
   }
 
   async getEventEmitter() {
@@ -57,7 +62,7 @@ export class OnvifCamera {
 
     this.events = new EventEmitter();
     try {
-      await this.startOnvifListener();
+      await this.connectListener();
     } catch (err) {
       this.log.error("Failed to start ONVIF listener, will retry later", err);
     }
@@ -69,19 +74,38 @@ export class OnvifCamera {
     if (!this.events) {
       return false;
     }
+    // Only one connection at a time. Several callers used to start one each,
+    // and the camera dropped them all ("socket hang up").
+    if (this.connecting) {
+      return this.connecting.then(
+        () => true,
+        () => false
+      );
+    }
     this.log.debug("Restarting ONVIF connection...");
     if (this.device) {
+      // With no "event" listeners left, the onvif library stops asking this
+      // old connection for events and unsubscribes it.
       this.device.removeAllListeners("event");
       this.device.removeAllListeners("eventsError");
       this.device = undefined;
     }
     try {
-      await this.startOnvifListener();
+      await this.connectListener();
       return true;
     } catch (err) {
       this.log.error("Failed to restart ONVIF connection", err);
       return false;
     }
+  }
+
+  private connectListener(): Promise<void> {
+    if (!this.connecting) {
+      this.connecting = this.startOnvifListener().finally(() => {
+        this.connecting = undefined;
+      });
+    }
+    return this.connecting;
   }
 
   private async startOnvifListener() {
@@ -121,9 +145,17 @@ export class OnvifCamera {
     });
   }
 
-  /** Reconnects 30 s after the onvif library reports an events error. */
+  /**
+   * The onvif library retries network errors by itself. After other errors
+   * it can stop asking the camera for events for good, so reconnect 30 s later.
+   */
   private onEventsError(err: unknown) {
     const reason = err instanceof Error ? err.message : String(err);
+    const code = (err as { code?: unknown } | undefined)?.code;
+    if (typeof code === "string" && LIBRARY_RETRIES.has(code)) {
+      this.log.debug("ONVIF events error, the onvif library will retry", reason);
+      return;
+    }
     if (!this.eventsErrorLogged) {
       this.eventsErrorLogged = true;
       this.log.warn(
